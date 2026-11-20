@@ -141,17 +141,17 @@
 <script>
     // Public URL - No Key Required
     const publicUrl = 'https://io.adafruit.com/api/v2/Manzacoty/feeds/dock-temperature/data.json';
+    // Cloudflare Worker URL for Tempest weather data
+    const TEMPEST_PROXY_URL = 'https://tempest-proxy.mmanzo1.workers.dev';
     let tempChart;
 
-    // TEMPORARY PROBE CORRECTION
-    // The dock probe started reading ~10.35°F high after a restart on
-    // Wed Nov 4, 2026 ~3:25 PM CST. Readings at/after OFFSET_START get
-    // TEMP_OFFSET added; older readings are left alone so history stays correct.
-    // Once the probe is fixed, set TEMP_OFFSET to 0 and OFFSET_END to the
-    // fix time (or delete this block and the correctTemp() calls).
+    // PROBE CORRECTION (historical only)
+    // The dock probe read ~10.35°F high from Wed Nov 4, 2026 ~3:20 PM CST
+    // until it was cleaned on Fri Nov 20, 2026 ~12:47 PM CST. Only readings
+    // inside that window get TEMP_OFFSET added; everything else is shown as-is.
     const TEMP_OFFSET  = -10.35;
-    const OFFSET_START = new Date('2026-11-04T21:20:00Z'); // 3:20 PM CST
-    const OFFSET_END   = null; // e.g. new Date('2026-11-12T18:00:00Z') once repaired
+    const OFFSET_START = new Date('2026-11-04T21:20:00Z'); // 3:20 PM CST Nov 4
+    const OFFSET_END   = new Date('2026-11-20T18:47:00Z'); // 12:47 PM CST Nov 20, probe cleaned
 
     // Returns a corrected °F number, or NaN for bad readings (nan, 0, blank)
     function correctTemp(d) {
@@ -349,18 +349,9 @@
 
     async function fetchRainData() {
         try {
-            const token = '3aae0040-1608-4d14-873e-cce7607e2509';
-            const stationId = '170759';
-             
-            if (token === 'YOUR_TOKEN_HERE') {
-                document.getElementById('rain-today').innerText = "Token needed";
-                document.getElementById('rain-yesterday').innerText = "Token needed";
-                document.getElementById('air-temp').innerText = "Token needed";
-                document.getElementById('humidity').innerText = "Token needed";
-                return;
-            }
-             
-            const res = await fetch(`https://swd.weatherflow.com/swd/rest/observations/station/${stationId}?token=${token}`);
+            // Tempest data comes through the Cloudflare Worker, which keeps the API token private
+            const res = await fetch(TEMPEST_PROXY_URL);
+            if (!res.ok) throw new Error('Tempest proxy returned ' + res.status);
             const data = await res.json();
              
             if (data.obs && data.obs.length > 0) {
