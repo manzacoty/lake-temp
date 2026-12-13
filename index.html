@@ -442,7 +442,7 @@
     const NWS_ALERTS_URL = 'https://api.weather.gov/alerts/active?zone=TXZ104,TXZ119,TXZ120,TXZ121';
     const USGS_FLOW_URL = 'https://waterservices.usgs.gov/nwis/iv/?format=json&sites=08061551,08061540,08061000&parameterCd=00060,00065';
     const USGS_POOL_URL = 'https://waterservices.usgs.gov/nwis/iv/?format=json&sites=08061550&parameterCd=62614';
-    const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=32.88&longitude=-96.52&hourly=temperature_2m,precipitation_probability,pressure_msl,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index&daily=sunrise,sunset,uv_index_max,precipitation_sum&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FChicago&past_days=7&forecast_days=2';
+    const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=32.88&longitude=-96.52&current=precipitation,rain,showers,weather_code,wind_speed_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,pressure_msl,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index&daily=sunrise,sunset,uv_index_max,precipitation_sum&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FChicago&past_days=7&forecast_days=2';
 
     const FULL_POOL_FT = 435.50;
     const LAKE_LAT = 32.88;
@@ -537,20 +537,40 @@
         return { label: 'Extreme', color: '#bc8cff' };
     }
 
+    function formatMinsAgo(epochSec) {
+        if (!Number.isFinite(epochSec)) return '';
+        const mins = Math.max(0, Math.round((Date.now() / 1000 - epochSec) / 60));
+        if (mins < 1) return 'just now';
+        if (mins === 1) return '1 min ago';
+        if (mins < 60) return `${mins} min ago`;
+        const hrs = Math.floor(mins / 60);
+        return `${hrs} hr${hrs === 1 ? '' : 's'} ago`;
+    }
+
+    function isThunderstormCode(code) {
+        return code === 95 || code === 96 || code === 99;
+    }
+
+    function isPrecipCode(code) {
+        return (code >= 51 && code <= 67) || (code >= 71 && code <= 77) || (code >= 80 && code <= 86) || isThunderstormCode(code);
+    }
+
     function renderAlerts() {
         const container = document.getElementById('alerts-container');
         const banners = [];
 
         // 1. Live Tempest Lightning Banner (within 1 hour)
-        if (latestTempest && (latestTempest.lightning_strike_count_last_1hr || 0) > 0) {
-            const count1h = latestTempest.lightning_strike_count_last_1hr;
+        if (latestTempest && ((latestTempest.lightning_strike_count_last_1hr || 0) > 0 || (latestTempest.lightning_strike_count || 0) > 0)) {
+            const count1h = latestTempest.lightning_strike_count_last_1hr || latestTempest.lightning_strike_count || 0;
             const distMi = Number.isFinite(latestTempest.lightning_strike_last_dist)
                 ? `${(latestTempest.lightning_strike_last_dist * 0.621371).toFixed(1)} mi away`
                 : 'nearby';
+            const ago = formatMinsAgo(latestTempest.lightning_strike_last_epoch);
+            const recency = ago ? `, last strike ${ago}` : '';
             banners.push(`
                 <div class="alert-banner alert-severe">
                     <strong>⚡ Active Lightning Detected Near Lake Ray Hubbard</strong>
-                    ${count1h} strike${count1h === 1 ? '' : 's'} detected in the past hour (most recent ${distMi}). Clear the water and seek shelter.
+                    ${count1h} strike${count1h === 1 ? '' : 's'} detected in the past hour (${distMi}${recency}). Clear the water and wait at least 30 minutes after the last strike.
                 </div>
             `);
         }
@@ -603,9 +623,91 @@
             sourceLabel = 'Hourly Model';
         }
 
+        const dir = Number.isFinite(windDeg) ? degToCompass(windDeg) : '--';
+        const windSummary = Number.isFinite(windMph)
+            ? `${sourceLabel}: ${windMph.toFixed(0)} mph, gusts ${(gustMph || windMph).toFixed(0)} mph ${windMph >= 1 ? dir : 'Calm'}`
+            : '';
+
+        // Safety checks: Lightning, Severe NWS Warnings, Rain, Lake Wind Advisory
+        const strikes1h = latestTempest ? (latestTempest.lightning_strike_count_last_1hr || 0) : 0;
+        const strikesNow = latestTempest ? (latestTempest.lightning_strike_count || 0) : 0;
+        const strikes3h = latestTempest ? (latestTempest.lightning_strike_count_last_3hr || 0) : 0;
+        const lastStrikeEpoch = latestTempest ? latestTempest.lightning_strike_last_epoch : null;
+        const minsSinceStrike = Number.isFinite(lastStrikeEpoch) ? (Date.now() / 1000 - lastStrikeEpoch) / 60 : Infinity;
+
+        const omCurrent = latestOpenMeteo?.current || null;
+        const omCode = omCurrent?.weather_code;
+        const omPrecip = omCurrent?.precipitation || 0;
+
+        const precip1hIn = latestTempest && Number.isFinite(latestTempest.precip_accum_last_1hr)
+            ? latestTempest.precip_accum_last_1hr / 25.4
+            : 0;
+        const isRaining = precip1hIn >= 0.01 || omPrecip > 0 || isPrecipCode(omCode);
+        const hasActiveLightning = strikes1h > 0 || strikesNow > 0 || (minsSinceStrike >= 0 && minsSinceStrike <= 30) || isThunderstormCode(omCode);
+
+        const severeWarnings = latestNwsAlerts.filter(f => {
+            const p = f.properties || {};
+            const sev = (p.severity || '').toLowerCase();
+            return sev === 'extreme' || sev === 'severe' || /warning/i.test(p.event || '');
+        });
+        const lakeWindAdv = latestNwsAlerts.find(f => /lake wind/i.test(f.properties?.event || ''));
+
+        verdictEl.className = 'verdict-banner';
+
+        // 1. Active Lightning — always UNSAFE regardless of calm wind
+        if (hasActiveLightning) {
+            verdictEl.classList.add('verdict-rough');
+            badgeEl.innerHTML = `<span class="badge badge-bad">⚡ UNSAFE · LIGHTNING</span> <span>Stay Off the Water</span>`;
+            const ago = formatMinsAgo(lastStrikeEpoch);
+            const strikeTxt = strikes1h > 0
+                ? `${strikes1h} lightning strike${strikes1h === 1 ? '' : 's'} detected in the past hour${ago ? ` (last ${ago})` : ''}`
+                : 'Thunderstorm activity detected near the lake';
+            const rainTxt = isRaining
+                ? (precip1hIn >= 0.01 ? ` with active rain (${precip1hIn.toFixed(2)} in/hr)` : ' with active rain')
+                : '';
+            detailEl.innerText = `${strikeTxt}${rainTxt}. Clear the water and wait 30 minutes after the last strike.${windSummary ? ` (${windSummary})` : ''}`;
+            return;
+        }
+
+        // 2. Severe NWS Warning
+        if (severeWarnings.length > 0) {
+            verdictEl.classList.add('verdict-rough');
+            const ev = severeWarnings[0].properties?.event || 'Weather Warning';
+            badgeEl.innerHTML = `<span class="badge badge-bad">⚠️ UNSAFE · ${escapeHtml(ev.toUpperCase())}</span> <span>Stay Off the Water</span>`;
+            detailEl.innerText = `Active NWS ${ev} in effect for the Lake Ray Hubbard area.${windSummary ? ` (${windSummary})` : ''}`;
+            return;
+        }
+
+        // 3. Active Rain / Showers
+        if (isRaining) {
+            verdictEl.classList.add('verdict-caution');
+            badgeEl.innerHTML = `<span class="badge badge-warn">🌧️ RAIN / WET CONDITIONS</span> <span>Poor for Water Sports</span>`;
+            const rainTxt = precip1hIn >= 0.01
+                ? `${precip1hIn.toFixed(2)} in of rain recorded in the past hour`
+                : 'Active rain/showers in the area';
+            detailEl.innerText = `${rainTxt}. Reduced visibility and slick decks — watch radar for developing lightning or gusty outflows.${windSummary ? ` (${windSummary})` : ''}`;
+            return;
+        }
+
+        // 4. Recent Lightning (within 3 hrs, none in last hour)
+        if (strikes3h > 0) {
+            verdictEl.classList.add('verdict-caution');
+            badgeEl.innerHTML = `<span class="badge badge-warn">⚡ RECENT STORMS</span> <span>Check Radar Before Launching</span>`;
+            detailEl.innerText = `${strikes3h} lightning strike${strikes3h === 1 ? '' : 's'} detected in the past 3 hours (0 in the last hour). Verify storms have cleared before heading out.${windSummary ? ` (${windSummary})` : ''}`;
+            return;
+        }
+
+        // 5. NWS Lake Wind Advisory
+        if (lakeWindAdv) {
+            verdictEl.classList.add('verdict-rough');
+            badgeEl.innerHTML = `<span class="badge badge-bad">⚠️ LAKE WIND ADVISORY</span> <span>Small Craft Caution</span>`;
+            detailEl.innerText = `NWS Lake Wind Advisory in effect — rough open-water chop and strong gusts expected.${windSummary ? ` (${windSummary})` : ''}`;
+            return;
+        }
+
         if (!Number.isFinite(windMph)) return;
 
-        const dir = degToCompass(windDeg);
+        // 6. Normal Wind & Lake Ray Hubbard Fetch Evaluation
         const effWind = Math.max(windMph, (gustMph || windMph) * 0.8);
         // Hubbard stretches N-S (~10+ mi), so N/S winds generate significantly larger chop
         const isNorthSouth = ['N','NNE','NNW','S','SSE','SSW'].includes(dir);
@@ -625,7 +727,6 @@
             shelterHint = `${dir} cross-wind — smoothest water sits along the east shoreline (Rockwall & Heath coves).`;
         }
 
-        verdictEl.className = 'verdict-banner';
         if (chopScore < 8) {
             verdictEl.classList.add('verdict-good');
             badgeEl.innerHTML = `<span class="badge badge-good">GLASS / SMOOTH</span> <span>Great for Water Sports</span>`;
@@ -636,7 +737,7 @@
             verdictEl.classList.add('verdict-rough');
             badgeEl.innerHTML = `<span class="badge badge-bad">ROUGH / WHITECAPS</span> <span>Small Craft Caution</span>`;
         }
-        detailEl.innerText = `${shelterHint} (${sourceLabel}: ${windMph.toFixed(0)} mph, gusts ${(gustMph || windMph).toFixed(0)} mph ${windMph >= 1 ? dir : 'Calm'})`;
+        detailEl.innerText = `${shelterHint} (${windSummary})`;
     }
 
     function updateBoatRamps(waterLevelFt) {
@@ -965,7 +1066,7 @@
             if (c1h > 0) {
                 const distMi = Number.isFinite(obs.lightning_strike_last_dist)
                     ? `${(obs.lightning_strike_last_dist * 0.621371).toFixed(1)} mi`
-                    : 'Nearby';
+                    : (formatMinsAgo(obs.lightning_strike_last_epoch) || 'Nearby');
                 lightEl.innerText = `⚡ ${c1h} (1h)`;
                 lightEl.style.color = '#f85149';
                 lightSub.innerText = `Last: ${distMi} · ${c3h} in 3h`;
@@ -1041,7 +1142,7 @@
             // Sunrise, Sunset, Moon & Solunar
             computeAstronomyAndSolunar(om.daily.sunrise[todayIdx], om.daily.sunset[todayIdx]);
 
-            // Find Best Glass Window in next 12 hours
+            // Find Best Calm Dry Window in next 12 hours
             const next12 = [];
             for (let i = currentIdx; i < Math.min(times.length, currentIdx + 12); i++) {
                 next12.push({
@@ -1053,24 +1154,34 @@
                     cloud: om.hourly.cloud_cover[i],
                     uv: om.hourly.uv_index[i],
                     rainPct: om.hourly.precipitation_probability[i] || 0,
+                    precip: (om.hourly.precipitation && om.hourly.precipitation[i]) || 0,
+                    wcode: (om.hourly.weather_code && om.hourly.weather_code[i]) || 0,
                 });
             }
 
             if (next12.length >= 2) {
-                let bestStart = 0;
+                let bestStart = -1;
                 let bestScore = Infinity;
                 for (let i = 0; i < next12.length - 1; i++) {
-                    const score = (next12[i].wind + next12[i + 1].wind) / 2 + (next12[i].gust + next12[i + 1].gust) * 0.15;
+                    const a = next12[i], b = next12[i + 1];
+                    const stormy = isThunderstormCode(a.wcode) || isThunderstormCode(b.wcode) || a.rainPct >= 50 || b.rainPct >= 50 || a.precip >= 0.02 || b.precip >= 0.02;
+                    if (stormy) continue;
+                    const score = (a.wind + b.wind) / 2 + (a.gust + b.gust) * 0.15;
                     if (score < bestScore) {
                         bestScore = score;
                         bestStart = i;
                     }
                 }
-                const w1 = next12[bestStart];
-                const w2 = next12[Math.min(next12.length - 1, bestStart + 2)];
-                const avgW = Math.round((w1.wind + next12[bestStart + 1].wind) / 2);
-                document.getElementById('best-glass').innerHTML =
-                    `<strong>Calmest Window (12h):</strong><br>${w1.time.toLocaleTimeString([], { hour: 'numeric' })} – ${w2.time.toLocaleTimeString([], { hour: 'numeric' })} (~${avgW} mph)`;
+                if (bestStart >= 0) {
+                    const w1 = next12[bestStart];
+                    const w2 = next12[Math.min(next12.length - 1, bestStart + 2)];
+                    const avgW = Math.round((w1.wind + next12[bestStart + 1].wind) / 2);
+                    document.getElementById('best-glass').innerHTML =
+                        `<strong>Best Dry Window (12h):</strong><br>${w1.time.toLocaleTimeString([], { hour: 'numeric' })} – ${w2.time.toLocaleTimeString([], { hour: 'numeric' })} (~${avgW} mph)`;
+                } else {
+                    document.getElementById('best-glass').innerHTML =
+                        `<strong>Next 12 Hours:</strong><br>Rain / Storms Expected`;
+                }
             }
 
             // Render 12-Hour Marine Forecast Table
@@ -1123,6 +1234,7 @@
             const data = await res.json();
             latestNwsAlerts = Array.isArray(data.features) ? data.features : [];
             renderAlerts();
+            updateBoatingVerdict();
         } catch (e) {
             console.warn('NWS alerts fetch failed:', e);
         }
