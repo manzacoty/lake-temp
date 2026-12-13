@@ -3,77 +3,236 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lake Ray Hubbard Current Temp</title>
+    <title>Lake Ray Hubbard Water Temp, Boating & Fishing Conditions</title>
     <link rel="icon" type="image/png" href="favicon.png" sizes="32x32">
     <link rel="apple-touch-icon" href="favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
+        * { box-sizing: border-box; }
         body {
             background-color: #0d1117; color: #c9d1d9;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            display: flex; flex-direction: column; align-items: center; padding: 2rem; margin: 0;
+            display: flex; flex-direction: column; align-items: center;
+            padding: 1.5rem; margin: 0;
         }
-        .container { width: 100%; max-width: 900px; display: grid; gap: 1rem; }
+        .container { width: 100%; max-width: 1040px; display: grid; gap: 1rem; }
+        .layout { display: flex; gap: 1.25rem; align-items: flex-start; }
         .sidebar {
-            display: flex; flex-direction: column; gap: 1rem; align-items: flex-start;
+            display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch;
+            width: 210px; flex-shrink: 0;
+        }
+        .sidebar-group {
+            background-color: #161b22; border: 1px solid #30363d; border-radius: 12px;
+            padding: 0.9rem; display: flex; flex-direction: column; gap: 0.55rem;
+        }
+        .sidebar-heading {
+            font-size: 0.7rem; color: #8b949e; text-transform: uppercase;
+            letter-spacing: 0.8px; text-align: center; margin-bottom: 0.15rem;
+        }
+        .concerts-link {
+            font-size: 1.05rem; font-weight: 600; color: #58a6ff; text-decoration: none;
+            display: block; transition: color 0.2s ease, background-color 0.2s ease;
+            line-height: 1.35; text-align: center; padding: 0.45rem 0.5rem;
+            border-radius: 8px; background: #0d1117; border: 1px solid #30363d;
+        }
+        .concerts-link:hover { color: #79c0ff; border-color: #58a6ff; }
+        .side-link-sm {
+            font-size: 0.84rem; font-weight: 500; color: #58a6ff; text-decoration: none;
+            display: block; padding: 0.4rem 0.55rem; border-radius: 6px;
+            background: #0d1117; border: 1px solid #21262d; text-align: center;
+            transition: color 0.2s ease, border-color 0.2s ease;
+        }
+        .side-link-sm:hover { color: #79c0ff; border-color: #58a6ff; }
+
+        .main-content {
+            display: flex; flex-direction: column; gap: 1rem; flex: 1; min-width: 0;
         }
         .card {
             background-color: #161b22; border: 1px solid #30363d; border-radius: 12px;
-            padding: 1.5rem; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            display: flex; gap: 2rem;
-            flex: 1;
+            padding: 1.35rem; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
         }
-        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; margin-left: auto; margin-right: auto; max-width: 400px; }
-        .stat-box { background: #0d1117; padding: 1rem; border-radius: 8px; border: 1px solid #30363d; }
-        .water-level-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-top: 1rem; }
-        .water-box { background: #0d1117; padding: 1rem; border-radius: 8px; border: 1px solid #30363d; }
+        .section-header {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem;
+            border-bottom: 1px solid #21262d; padding-bottom: 0.6rem;
+        }
+        .section-title {
+            font-size: 0.95rem; font-weight: 700; color: #e6edf3;
+            text-transform: uppercase; letter-spacing: 0.9px; margin: 0;
+        }
+        .section-sub { font-size: 0.75rem; color: #8b949e; }
+
         h1 { font-size: 1rem; color: #8b949e; margin: 0; text-transform: uppercase; letter-spacing: 1px; }
-        .temp-main { font-size: 3.5rem; font-weight: bold; color: #3fb950; margin: 0.5rem 0; }
-        .temp-sub { font-size: 1.5rem; font-weight: bold; color: #58a6ff; }
-        .label { font-size: 0.75rem; color: #8b949e; margin-bottom: 4px; }
-        .status { font-size: 0.75rem; color: #484f58; margin-top: 10px; }
-        .chart-container { height: 250px; margin-top: 15px; }
-        .weather-card {
-            background-color: #161b22; border: 1px solid #30363d; border-radius: 12px;
-            padding: 1rem; margin-top: 1rem; text-align: center;
+        .temp-main { font-size: 3.5rem; font-weight: bold; color: #3fb950; margin: 0.4rem 0 0.2rem; }
+        .temp-sub { font-size: 1.35rem; font-weight: bold; color: #58a6ff; }
+        .val-sm { font-size: 1.05rem; font-weight: 700; color: #e6edf3; }
+        .sub-note { font-size: 0.72rem; color: #8b949e; margin-top: 4px; line-height: 1.35; }
+        .label { font-size: 0.7rem; color: #8b949e; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .status { font-size: 0.75rem; color: #6e7681; margin-top: 10px; }
+
+        .stats-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;
+            margin: 0.9rem auto 0; max-width: 420px;
         }
-        .rain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
-        .rain-box { background: #0d1117; padding: 0.75rem; border-radius: 8px; border: 1px solid #30363d; }
-        .hourly-table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
-        .hourly-table th, .hourly-table td { border: 1px solid #30363d; padding: 0.35rem 0.5rem; font-size: 0.75rem; }
+        .water-level-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-top: 0.9rem;
+        }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+        .stat-box, .water-box, .metric-box {
+            background: #0d1117; padding: 0.85rem 0.75rem; border-radius: 8px;
+            border: 1px solid #30363d; text-align: center;
+        }
+
+        .chart-container { height: 230px; margin-top: 14px; }
+
+        /* Alert Banners */
+        #alerts-container { display: flex; flex-direction: column; gap: 0.6rem; }
+        .alert-banner {
+            border-radius: 10px; padding: 0.85rem 1rem; border: 1px solid;
+            font-size: 0.85rem; line-height: 1.45;
+        }
+        .alert-severe {
+            background: rgba(248, 81, 73, 0.14); border-color: #f85149; color: #ffdcd7;
+        }
+        .alert-advisory {
+            background: rgba(210, 153, 34, 0.14); border-color: #d29922; color: #f8e3a1;
+        }
+        .alert-banner strong { display: block; font-size: 0.92rem; margin-bottom: 2px; }
+        .alert-meta { font-size: 0.74rem; opacity: 0.85; margin-top: 3px; }
+
+        /* Verdict & Context Pills */
+        .context-pill {
+            display: inline-block; margin-top: 0.45rem; padding: 0.4rem 0.85rem;
+            border-radius: 999px; background: rgba(88, 166, 255, 0.1);
+            border: 1px solid rgba(88, 166, 255, 0.28); color: #a5d6ff;
+            font-size: 0.78rem; line-height: 1.35;
+        }
+        .verdict-banner {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 0.75rem;
+            padding: 0.9rem 1rem; border-radius: 10px; margin-bottom: 0.9rem;
+            border: 1px solid #30363d; background: #0d1117;
+        }
+        .verdict-good { border-color: rgba(63, 185, 80, 0.55); background: rgba(63, 185, 80, 0.08); }
+        .verdict-caution { border-color: rgba(210, 153, 34, 0.55); background: rgba(210, 153, 34, 0.08); }
+        .verdict-rough { border-color: rgba(248, 81, 73, 0.55); background: rgba(248, 81, 73, 0.08); }
+        .verdict-badge {
+            font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem;
+        }
+        .verdict-detail { font-size: 0.8rem; color: #c9d1d9; margin-top: 3px; }
+        .glass-window {
+            font-size: 0.78rem; color: #79c0ff; background: rgba(88, 166, 255, 0.1);
+            border: 1px solid rgba(88, 166, 255, 0.25); padding: 0.4rem 0.7rem;
+            border-radius: 8px; text-align: right;
+        }
+
+        .compass-arrow {
+            display: inline-block; font-style: normal; margin-left: 4px;
+            transition: transform 0.3s ease;
+        }
+
+        /* Status Badges */
+        .badge {
+            display: inline-block; padding: 0.18rem 0.55rem; border-radius: 999px;
+            font-size: 0.7rem; font-weight: 600; letter-spacing: 0.3px;
+        }
+        .badge-good { background: rgba(63, 185, 80, 0.16); color: #3fb950; border: 1px solid rgba(63, 185, 80, 0.4); }
+        .badge-warn { background: rgba(210, 153, 34, 0.16); color: #e3b341; border: 1px solid rgba(210, 153, 34, 0.4); }
+        .badge-bad { background: rgba(248, 81, 73, 0.16); color: #ff7b72; border: 1px solid rgba(248, 81, 73, 0.4); }
+        .badge-info { background: rgba(88, 166, 255, 0.14); color: #79c0ff; border: 1px solid rgba(88, 166, 255, 0.35); }
+
+        /* Tables */
+        .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .hourly-table, .ramp-table { width: 100%; border-collapse: collapse; margin-top: 0.65rem; }
+        .hourly-table th, .hourly-table td,
+        .ramp-table th, .ramp-table td {
+            border: 1px solid #30363d; padding: 0.42rem 0.5rem; font-size: 0.76rem; text-align: center;
+        }
+        .hourly-table th, .ramp-table th {
+            background: #0d1117; color: #8b949e; font-weight: 600; text-transform: uppercase; font-size: 0.68rem;
+        }
+        .ramp-table td:first-child, .ramp-table th:first-child { text-align: left; }
+        .ramp-table td:nth-child(3), .ramp-table th:nth-child(3) { text-align: left; }
         .hourly-temp { color: #3fb950; font-weight: bold; }
         .wind-col { color: #58a6ff; font-weight: 600; }
-        .attribution { font-size: 1rem; color: #8b949e; text-align: center; line-height: 1.6; }
+        .gust-high { color: #e3b341; font-weight: 700; }
+        .gust-rough { color: #ff7b72; font-weight: 700; }
+
+        .solunar-list {
+            display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: center; margin-top: 0.5rem;
+        }
+        .solunar-chip {
+            background: #161b22; border: 1px solid #30363d; border-radius: 6px;
+            padding: 0.25rem 0.55rem; font-size: 0.73rem; color: #c9d1d9;
+        }
+        .solunar-major { border-color: rgba(63, 185, 80, 0.45); color: #7ee787; }
+        .solunar-minor { border-color: rgba(88, 166, 255, 0.4); color: #79c0ff; }
+
+        .hazard-note {
+            margin-top: 0.75rem; padding: 0.65rem 0.85rem; border-radius: 8px;
+            font-size: 0.78rem; line-height: 1.45;
+            background: rgba(210, 153, 34, 0.1); border: 1px solid rgba(210, 153, 34, 0.35);
+            color: #f2cc60;
+        }
+        .zebra-note {
+            margin-top: 0.65rem; font-size: 0.74rem; color: #8b949e; line-height: 1.45;
+        }
+        .zebra-note a { color: #58a6ff; text-decoration: none; }
+        .zebra-note a:hover { text-decoration: underline; }
+
+        .attribution { font-size: 0.92rem; color: #8b949e; text-align: center; line-height: 1.6; padding-bottom: 1rem; }
         .attribution a { color: #58a6ff; text-decoration: none; }
-        .concerts-link {
-            font-size: 1.3rem; font-weight: 600; color: #58a6ff; text-decoration: none;
-            display: block; transition: all 0.3s ease;
-            line-height: 1.5; min-width: 200px; text-align: center;
+        .attribution a:hover { text-decoration: underline; }
+
+        @media (max-width: 820px) {
+            body { padding: 0.9rem; }
+            .layout { flex-direction: column; }
+            .sidebar { width: 100%; }
+            .sidebar-group { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+            .sidebar-heading { width: 100%; }
+            .concerts-link { flex: 1 1 180px; }
+            .side-link-sm { flex: 1 1 140px; }
+            .water-level-grid, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+            .grid-3 { grid-template-columns: 1fr; }
         }
-        .concerts-link:hover {
-            color: #79c0ff;
-        }
-        .main-content {
-            display: flex; flex-direction: column; gap: 1rem; flex: 1;
-        }
-        @media (max-width: 700px) {
-            .water-level-grid { grid-template-columns: 1fr; }
+        @media (max-width: 500px) {
+            .grid-2, .water-level-grid, .grid-4 { grid-template-columns: 1fr; }
+            .glass-window { text-align: left; width: 100%; }
         }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <div style="display: flex; gap: 1rem; align-items: flex-start;">
+    <div class="layout">
         <div class="sidebar">
-            <a href="https://www.rockwall.com/event_cbl.asp" target="_blank" class="concerts-link">Concerts by the Lake</a>
-            <a href="macie-dock-services.html" target="_blank" class="concerts-link">Macie's Dock Services</a>
+            <div class="sidebar-group">
+                <div class="sidebar-heading">Local Favorites</div>
+                <a href="https://www.rockwall.com/event_cbl.asp" target="_blank" rel="noopener" class="concerts-link">Concerts by the Lake</a>
+                <a href="macie-dock-services.html" target="_blank" rel="noopener" class="concerts-link">Macie's Dock Services</a>
+            </div>
+            <div class="sidebar-group">
+                <div class="sidebar-heading">Lake Resources</div>
+                <a href="https://www.windy.com/32.880/-96.520?32.880,-96.520,12" target="_blank" rel="noopener" class="side-link-sm">Windy Map &amp; Lake Cams</a>
+                <a href="https://tpwd.texas.gov/fishboat/fish/recreational/lakes/ray_hubbard/access.phtml" target="_blank" rel="noopener" class="side-link-sm">TPWD Boat Ramps &amp; Access</a>
+                <a href="https://tpwd.texas.gov/fishboat/fish/recreational/lakes/ray_hubbard/" target="_blank" rel="noopener" class="side-link-sm">TPWD Fishing &amp; Regs</a>
+                <a href="https://waterdatafortexas.org/reservoirs/individual/ray-hubbard" target="_blank" rel="noopener" class="side-link-sm">TWDB Reservoir Data</a>
+            </div>
         </div>
+
         <div class="main-content">
+            <!-- Active NWS & Lightning Alerts (only displayed when active) -->
+            <div id="alerts-container"></div>
+
+            <!-- 1. Water Temperature & Lake Level -->
             <div class="card">
                 <div style="text-align: center; width: 100%;">
                     <h1>Lake Ray Hubbard Water Temp</h1>
                     <div id="temp-display" class="temp-main">--.-°F</div>
+                    <div id="seasonal-context" class="context-pill" style="display:none;"></div>
+
                     <div class="stats-grid">
                         <div class="stat-box">
                             <div class="label">5-DAY AVG</div>
@@ -84,6 +243,7 @@
                             <div id="trend-val" class="temp-sub">--</div>
                         </div>
                     </div>
+
                     <div class="water-level-grid">
                         <div class="water-box">
                             <div class="label">MEAN WATER LEVEL</div>
@@ -97,63 +257,202 @@
                             <div class="label">PERCENT FULL</div>
                             <div id="percent-full" class="temp-sub">--%</div>
                         </div>
+                        <div class="water-box">
+                            <div class="label">7-DAY LEVEL CHANGE</div>
+                            <div id="level-change-7d" class="temp-sub">--</div>
+                        </div>
                     </div>
+
                     <div id="last-update" class="status">Connecting...</div>
-                     
+
                     <div class="chart-container">
                         <canvas id="tempChart"></canvas>
                     </div>
                 </div>
             </div>
 
-            <div class="weather-card">
-                <h2 style="font-size: 1rem; color: #8b949e; margin-bottom: 10px;">Local Weather</h2>
-                <div class="rain-grid">
-                    <div class="rain-box">
+            <!-- 2. Boating & Water Sports Conditions -->
+            <div class="card">
+                <div class="section-header">
+                    <h2 class="section-title">Boating &amp; Water Sports Conditions</h2>
+                    <span class="section-sub">Live Lake Tempest Station + Hourly Wind</span>
+                </div>
+
+                <div id="water-verdict" class="verdict-banner">
+                    <div>
+                        <div id="verdict-badge" class="verdict-badge">Checking wind &amp; chop...</div>
+                        <div id="verdict-detail" class="verdict-detail">Calculating fetch and sheltered shoreline for Lake Ray Hubbard.</div>
+                    </div>
+                    <div id="best-glass" class="glass-window">Best Glass Window: --</div>
+                </div>
+
+                <div class="grid-4">
+                    <div class="metric-box">
+                        <div class="label">LIVE WIND</div>
+                        <div id="wind-live" class="temp-sub">-- mph</div>
+                        <div id="wind-gust-sub" class="sub-note">Gusts -- | Dir --</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="label">FEELS LIKE</div>
+                        <div id="feels-like" class="temp-sub">-- °F</div>
+                        <div id="dew-point-sub" class="sub-note">Dew Point -- °F</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="label">UV INDEX</div>
+                        <div id="uv-now" class="temp-sub">--</div>
+                        <div id="uv-max-sub" class="sub-note">Today Max: --</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="label">LIGHTNING WATCH</div>
+                        <div id="lightning-now" class="val-sm">Checking...</div>
+                        <div id="lightning-sub" class="sub-note">Last 3 hrs (within 25 mi)</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Fishing Conditions, Hydrology & Solunar -->
+            <div class="card">
+                <div class="section-header">
+                    <h2 class="section-title">Fishing Conditions, Flow &amp; Solunar</h2>
+                    <span class="section-sub">Pressure, USGS Inflow/Outflow &amp; Bite Windows</span>
+                </div>
+
+                <div class="grid-3">
+                    <div class="metric-box">
+                        <div class="label">BAROMETRIC PRESSURE</div>
+                        <div id="pressure-val" class="temp-sub">--.-- inHg</div>
+                        <div id="pressure-trend" class="sub-note">Trend: --</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="label">DAM OUTFLOW (CURRENT)</div>
+                        <div id="dam-outflow" class="temp-sub">-- cfs</div>
+                        <div id="dam-outflow-sub" class="sub-note">USGS 08061551 · Below Dam</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="label">TRIBUTARY INFLOW</div>
+                        <div id="inflow-val" class="temp-sub">-- cfs</div>
+                        <div id="inflow-sub" class="sub-note">Rowlett Ck · Lavon Gage --</div>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-top: 0.75rem;">
+                    <div class="metric-box">
+                        <div class="label">SUN &amp; NAV LIGHTS</div>
+                        <div id="sun-times" class="val-sm">Rise -- · Set --</div>
+                        <div id="twilight-sub" class="sub-note">First Light -- · Nav Lights by Sunset</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="label">MOON PHASE</div>
+                        <div id="moon-phase" class="val-sm">--</div>
+                        <div id="moon-illum" class="sub-note">Illumination --%</div>
+                    </div>
+                </div>
+
+                <div class="metric-box" style="margin-top: 0.75rem;">
+                    <div class="label">TODAY'S SOLUNAR BITE WINDOWS (LAKE RAY HUBBARD)</div>
+                    <div id="solunar-windows" class="solunar-list">Calculating...</div>
+                </div>
+            </div>
+
+            <!-- 4. Local Weather & Hourly Forecast -->
+            <div class="card">
+                <div class="section-header">
+                    <h2 class="section-title">Local Weather &amp; 12-Hour Marine Forecast</h2>
+                    <span class="section-sub">Tempest Station + NWS / Open-Meteo</span>
+                </div>
+
+                <div class="grid-4" style="margin-bottom: 0.9rem;">
+                    <div class="metric-box">
                         <div class="label">AIR TEMP</div>
                         <div id="air-temp" class="temp-sub">-- °F</div>
+                        <div id="cloud-cover-sub" class="sub-note">Cloud Cover: --%</div>
                     </div>
-                    <div class="rain-box">
+                    <div class="metric-box">
                         <div class="label">HUMIDITY</div>
                         <div id="humidity" class="temp-sub">-- %</div>
+                        <div class="sub-note">Live Lakeside</div>
                     </div>
-                </div>
-                <div class="rain-grid">
-                    <div class="rain-box">
-                        <div class="label">RAIN TODAY</div>
+                    <div class="metric-box">
+                        <div class="label">RAIN TODAY / YEST.</div>
                         <div id="rain-today" class="temp-sub">-- in</div>
+                        <div id="rain-yesterday-sub" class="sub-note">Yesterday: -- in</div>
                     </div>
-                    <div class="rain-box">
-                        <div class="label">RAIN YESTERDAY</div>
-                        <div id="rain-yesterday" class="temp-sub">-- in</div>
+                    <div class="metric-box">
+                        <div class="label">7-DAY RAINFALL</div>
+                        <div id="rain-7day" class="temp-sub">-- in</div>
+                        <div class="sub-note">Runoff &amp; Clarity Cue</div>
                     </div>
                 </div>
-                <div id="weather-forecast">Loading forecast...</div>
+
+                <div id="weather-forecast" class="table-wrap">Loading forecast...</div>
+            </div>
+
+            <!-- 5. Boat Ramp Clearance & Low-Water Safety -->
+            <div class="card">
+                <div class="section-header">
+                    <h2 class="section-title">Boat Ramp Access &amp; Low-Water Guide</h2>
+                    <span id="ramp-pool-summary" class="section-sub">Updating from live pool level...</span>
+                </div>
+
+                <div id="low-water-hazard" class="hazard-note" style="display:none;"></div>
+
+                <div class="table-wrap">
+                    <table class="ramp-table">
+                        <thead>
+                            <tr>
+                                <th>Ramp / Launch</th>
+                                <th>Status</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ramp-table-body">
+                            <tr><td colspan="3">Loading ramp clearance estimates...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="zebra-note">
+                    <strong>Zebra Mussel Law (Trinity Basin):</strong> Lake Ray Hubbard is in an active zebra mussel basin. Texas law requires boaters to <strong>Clean, Drain &amp; Dry</strong> all livewells, bilges, and ballast tanks before leaving the lake. Ramp statuses are estimates based on pool elevation (435.5 ft full pool) — always check local city notices before launching.
+                </div>
             </div>
 
             <div class="attribution">
-                Hosting provided by <a href="https://lucidnetworkconsulting.com/" target="_blank">Lucid Network Consulting</a>
+                Hosting provided by <a href="https://lucidnetworkconsulting.com/" target="_blank" rel="noopener">Lucid Network Consulting</a>
+                <br>
+                <span style="font-size: 0.76rem; color: #6e7681;">Data sources: Lakeside Dock Probe (Adafruit IO), Tempest Station #170759, TWDB Water Data for Texas, USGS NWIS, NWS Fort Worth, Open-Meteo</span>
             </div>
         </div>
     </div>
 </div>
 
 <script>
-    // Public URL - No Key Required
-    const publicUrl = 'https://io.adafruit.com/api/v2/Manzacoty/feeds/dock-temperature/data.json';
-    // Cloudflare Worker URL for Tempest weather data
+    // Endpoints
+    const ADAFRUIT_TEMP_URL = 'https://io.adafruit.com/api/v2/Manzacoty/feeds/dock-temperature/data.json';
     const TEMPEST_PROXY_URL = 'https://tempest-proxy.mmanzo1.workers.dev';
+    const WATER_LEVEL_PROXY_URL = `${TEMPEST_PROXY_URL}/water-level`;
+    const NWS_HOURLY_URL = 'https://api.weather.gov/gridpoints/FWD/97,95/forecast/hourly';
+    const NWS_ALERTS_URL = 'https://api.weather.gov/alerts/active?zone=TXZ104,TXZ119,TXZ120,TXZ121';
+    const USGS_FLOW_URL = 'https://waterservices.usgs.gov/nwis/iv/?format=json&sites=08061551,08061540,08061000&parameterCd=00060,00065';
+    const USGS_POOL_URL = 'https://waterservices.usgs.gov/nwis/iv/?format=json&sites=08061550&parameterCd=62614';
+    const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=32.88&longitude=-96.52&hourly=temperature_2m,precipitation_probability,pressure_msl,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index&daily=sunrise,sunset,uv_index_max,precipitation_sum&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FChicago&past_days=7&forecast_days=2';
+
+    const FULL_POOL_FT = 435.50;
+    const LAKE_LAT = 32.88;
+    const LAKE_LON = -96.52;
+
     let tempChart;
+    let latestTempest = null;
+    let latestOpenMeteo = null;
+    let latestNwsAlerts = [];
 
     // PROBE CORRECTION (historical only)
     // The dock probe read ~10.35°F high from Wed Nov 4, 2026 ~3:20 PM CST
     // until it was cleaned on Fri Nov 20, 2026 ~12:47 PM CST. Only readings
     // inside that window get TEMP_OFFSET added; everything else is shown as-is.
     const TEMP_OFFSET  = -10.35;
-    const OFFSET_START = new Date('2026-11-04T21:20:00Z'); // 3:20 PM CST Nov 4
-    const OFFSET_END   = new Date('2026-11-20T18:47:00Z'); // 12:47 PM CST Nov 20, probe cleaned
+    const OFFSET_START = new Date('2026-11-04T21:20:00Z');
+    const OFFSET_END   = new Date('2026-11-20T18:47:00Z');
 
-    // Returns a corrected °F number, or NaN for bad readings (nan, 0, blank)
     function correctTemp(d) {
         const v = parseFloat(d.value);
         if (!Number.isFinite(v) || v <= 0) return NaN;
@@ -162,13 +461,254 @@
         return inWindow ? v + TEMP_OFFSET : v;
     }
 
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    function degToCompass(deg) {
+        if (!Number.isFinite(deg)) return '--';
+        const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+        return dirs[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+    }
+
+    function formatHourMin(dateObj) {
+        return dateObj.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function getSeasonalFishContext(tempF) {
+        if (!Number.isFinite(tempF)) return '';
+        if (tempF < 44) return 'Cold Winter Water · Deep wintering pattern; watch for shad kill below ~42°F';
+        if (tempF < 55) return 'Winter Pattern · Hybrids & white bass deep (25–40 ft); slow jigging & blue catfish on channels';
+        if (tempF < 63) return 'Cool Transition · Prespawn / fall staging on wind-blown points, riprap & secondary creeks';
+        if (tempF < 73) return 'Prime Fishing Window · Bass & crappie active shallow; white bass & hybrids feeding hard';
+        if (tempF < 83) return 'Active Summer Water · Great swimming & water sports; fish early/late on main-lake humps & points';
+        return 'Hot Summer Water · Prime tubing/swimming; fish dawn/dusk or target deeper cooler structure';
+    }
+
+    function getUvCategory(uv) {
+        if (!Number.isFinite(uv)) return { label: '--', color: '#8b949e' };
+        if (uv < 3) return { label: 'Low', color: '#3fb950' };
+        if (uv < 6) return { label: 'Moderate', color: '#e3b341' };
+        if (uv < 8) return { label: 'High', color: '#f0883e' };
+        if (uv < 11) return { label: 'Very High', color: '#f85149' };
+        return { label: 'Extreme', color: '#bc8cff' };
+    }
+
+    function renderAlerts() {
+        const container = document.getElementById('alerts-container');
+        const banners = [];
+
+        // 1. Live Tempest Lightning Banner (within 1 hour)
+        if (latestTempest && (latestTempest.lightning_strike_count_last_1hr || 0) > 0) {
+            const count1h = latestTempest.lightning_strike_count_last_1hr;
+            const distMi = Number.isFinite(latestTempest.lightning_strike_last_dist)
+                ? `${(latestTempest.lightning_strike_last_dist * 0.621371).toFixed(1)} mi away`
+                : 'nearby';
+            banners.push(`
+                <div class="alert-banner alert-severe">
+                    <strong>⚡ Active Lightning Detected Near Lake Ray Hubbard</strong>
+                    ${count1h} strike${count1h === 1 ? '' : 's'} detected in the past hour (most recent ${distMi}). Clear the water and seek shelter.
+                </div>
+            `);
+        }
+
+        // 2. Active NWS Alerts (deduplicated by event + headline)
+        const seen = new Set();
+        latestNwsAlerts.forEach(f => {
+            const p = f.properties || {};
+            const key = `${p.event}|${p.headline}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+
+            const sev = (p.severity || '').toLowerCase();
+            const isSevere = sev === 'extreme' || sev === 'severe' || /warning/i.test(p.event || '');
+            const cls = isSevere ? 'alert-severe' : 'alert-advisory';
+            const expires = p.expires ? `Until ${new Date(p.expires).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : '';
+            banners.push(`
+                <div class="alert-banner ${cls}">
+                    <strong>⚠️ ${escapeHtml(p.event || 'Weather Alert')}</strong>
+                    <div>${escapeHtml(p.headline || p.description || '')}</div>
+                    ${expires ? `<div class="alert-meta">${escapeHtml(expires)} · NWS Fort Worth</div>` : ''}
+                </div>
+            `);
+        });
+
+        container.innerHTML = banners.join('');
+    }
+
+    function updateBoatingVerdict() {
+        const verdictEl = document.getElementById('water-verdict');
+        const badgeEl = document.getElementById('verdict-badge');
+        const detailEl = document.getElementById('verdict-detail');
+
+        // Prefer live Tempest wind; fall back to Open-Meteo current hour
+        let windMph = null;
+        let gustMph = null;
+        let windDeg = null;
+        let sourceLabel = '';
+
+        if (latestTempest && Number.isFinite(latestTempest.wind_avg)) {
+            windMph = latestTempest.wind_avg * 2.23694;
+            gustMph = Number.isFinite(latestTempest.wind_gust) ? latestTempest.wind_gust * 2.23694 : windMph;
+            windDeg = latestTempest.wind_direction;
+            sourceLabel = 'Live Tempest';
+        } else if (latestOpenMeteo && latestOpenMeteo.currentIdx >= 0) {
+            const i = latestOpenMeteo.currentIdx;
+            windMph = latestOpenMeteo.hourly.wind_speed_10m[i];
+            gustMph = latestOpenMeteo.hourly.wind_gusts_10m[i];
+            windDeg = latestOpenMeteo.hourly.wind_direction_10m[i];
+            sourceLabel = 'Hourly Model';
+        }
+
+        if (!Number.isFinite(windMph)) return;
+
+        const dir = degToCompass(windDeg);
+        const effWind = Math.max(windMph, (gustMph || windMph) * 0.8);
+        // Hubbard stretches N-S (~10+ mi), so N/S winds generate significantly larger chop
+        const isNorthSouth = ['N','NNE','NNW','S','SSE','SSW'].includes(dir);
+        const fetchBoost = (isNorthSouth && windMph >= 7) ? 2.5 : 0;
+        const chopScore = effWind + fetchBoost;
+
+        let shelterHint = '';
+        if (windMph < 5) {
+            shelterHint = 'Glassy water across most basins — prime conditions for wakeboarding, wakesurfing & paddling.';
+        } else if (['S','SSE','SSW'].includes(dir)) {
+            shelterHint = `${dir} wind builds long north–south fetch; look for calmer water in south-end / windward coves near I-30 & Heath.`;
+        } else if (['N','NNE','NNW'].includes(dir)) {
+            shelterHint = `${dir} wind pushes chop down the main basins; north-end leeward coves (Rowlett / Hwy 66) offer best shelter.`;
+        } else if (['W','WNW','WSW'].includes(dir)) {
+            shelterHint = `${dir} cross-wind — smoothest water sits along the west shoreline (Garland & Rowlett coves).`;
+        } else {
+            shelterHint = `${dir} cross-wind — smoothest water sits along the east shoreline (Rockwall & Heath coves).`;
+        }
+
+        verdictEl.className = 'verdict-banner';
+        if (chopScore < 8) {
+            verdictEl.classList.add('verdict-good');
+            badgeEl.innerHTML = `<span class="badge badge-good">GLASS / SMOOTH</span> <span>Great for Water Sports</span>`;
+        } else if (chopScore < 14) {
+            verdictEl.classList.add('verdict-caution');
+            badgeEl.innerHTML = `<span class="badge badge-warn">LIGHT TO MODERATE CHOP</span> <span>Seek Sheltered Coves</span>`;
+        } else {
+            verdictEl.classList.add('verdict-rough');
+            badgeEl.innerHTML = `<span class="badge badge-bad">ROUGH / WHITECAPS</span> <span>Small Craft Caution</span>`;
+        }
+        detailEl.innerText = `${shelterHint} (${sourceLabel}: ${windMph.toFixed(0)} mph, gusts ${(gustMph || windMph).toFixed(0)} mph ${windMph >= 1 ? dir : 'Calm'})`;
+    }
+
+    function updateBoatRamps(waterLevelFt) {
+        const offset = waterLevelFt - FULL_POOL_FT;
+        const summaryEl = document.getElementById('ramp-pool-summary');
+        const hazardEl = document.getElementById('low-water-hazard');
+        const tbody = document.getElementById('ramp-table-body');
+
+        summaryEl.innerText = `Based on ${waterLevelFt.toFixed(2)} ft (${offset >= 0 ? '+' : ''}${offset.toFixed(2)} ft vs. 435.5 ft full pool)`;
+
+        if (offset <= -2.0) {
+            hazardEl.style.display = 'block';
+            hazardEl.innerHTML = `<strong>⚠️ Low-Water Hazard (${offset.toFixed(2)} ft below pool):</strong> Submerged stumps, standing timber north of I-30, and shallow mud flats are closer to the surface. Stay in marked channels and trim up near shallow coves.`;
+        } else if (offset >= 1.5) {
+            hazardEl.style.display = 'block';
+            hazardEl.innerHTML = `<strong>⚠️ High-Water Caution (+${offset.toFixed(2)} ft above pool):</strong> Watch for floating driftwood/debris, flooded shoreline structures, and reduced bridge clearance.`;
+        } else {
+            hazardEl.style.display = 'none';
+        }
+
+        // Ramp guidance thresholds relative to conservation pool (435.5 ft)
+        const ramps = [
+            { name: 'Elgin B. Robertson Park (I-30 · Dallas)', cautionBelow: -5.0, shallowBelow: -7.0, note: 'Deep-water concrete lanes; reliable during low-water drawdowns' },
+            { name: 'Paul Jones Park (Garland)', cautionBelow: -4.5, shallowBelow: -6.5, note: '4 concrete lanes with ample trailer parking' },
+            { name: 'Harbor Bay Marina (Rowlett · Fee)', cautionBelow: -5.0, shallowBelow: -7.0, note: '2-lane private concrete ramp with deep-channel access' },
+            { name: 'State Hwy 66 Boat Ramp (Rockwall)', cautionBelow: -3.5, shallowBelow: -5.0, note: 'North side of Hwy 66; approaches get tight when lake is >3.5 ft low' },
+            { name: 'Paddle Point Park (Rowlett)', cautionBelow: -4.0, shallowBelow: -6.5, note: 'Non-motorized craft only (kayaks, canoes & SUP paddling trail)' },
+        ];
+
+        tbody.innerHTML = ramps.map(r => {
+            let badge = '<span class="badge badge-good">Good</span>';
+            if (offset <= r.shallowBelow) {
+                badge = '<span class="badge badge-bad">Very Shallow</span>';
+            } else if (offset <= r.cautionBelow) {
+                badge = '<span class="badge badge-warn">Use Caution</span>';
+            }
+            return `<tr><td><strong>${r.name}</strong></td><td>${badge}</td><td>${r.note}</td></tr>`;
+        }).join('');
+    }
+
+    function computeAstronomyAndSolunar(sunriseIso, sunsetIso) {
+        const now = new Date();
+
+        // Sun & Civil Twilight
+        if (sunriseIso && sunsetIso) {
+            const sr = new Date(sunriseIso);
+            const ss = new Date(sunsetIso);
+            const dawn = new Date(sr.getTime() - 26 * 60000);
+            document.getElementById('sun-times').innerText = `Rise ${formatHourMin(sr)} · Set ${formatHourMin(ss)}`;
+            document.getElementById('twilight-sub').innerText = `First Light ~${formatHourMin(dawn)} · Nav Lights by ${formatHourMin(ss)}`;
+        }
+
+        // Moon Phase (Synodic cycle from Jan 6, 2000 18:14 UTC new moon)
+        const synodicMonth = 29.53058867;
+        const refNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0);
+        const daysSince = (now.getTime() - refNewMoon) / 86400000;
+        const moonAge = ((daysSince % synodicMonth) + synodicMonth) % synodicMonth;
+        const phaseFrac = moonAge / synodicMonth;
+        const illumPct = Math.round(((1 - Math.cos(2 * Math.PI * phaseFrac)) / 2) * 100);
+
+        let phaseName = 'New Moon', phaseEmoji = '🌑';
+        if (phaseFrac < 0.03 || phaseFrac > 0.97) { phaseName = 'New Moon'; phaseEmoji = '🌑'; }
+        else if (phaseFrac < 0.22) { phaseName = 'Waxing Crescent'; phaseEmoji = '🌒'; }
+        else if (phaseFrac < 0.28) { phaseName = 'First Quarter'; phaseEmoji = '🌓'; }
+        else if (phaseFrac < 0.47) { phaseName = 'Waxing Gibbous'; phaseEmoji = '🌔'; }
+        else if (phaseFrac < 0.53) { phaseName = 'Full Moon'; phaseEmoji = '🌕'; }
+        else if (phaseFrac < 0.72) { phaseName = 'Waning Gibbous'; phaseEmoji = '🌖'; }
+        else if (phaseFrac < 0.78) { phaseName = 'Last Quarter'; phaseEmoji = '🌗'; }
+        else { phaseName = 'Waning Crescent'; phaseEmoji = '🌘'; }
+
+        document.getElementById('moon-phase').innerText = `${phaseEmoji} ${phaseName}`;
+        document.getElementById('moon-illum').innerText = `${illumPct}% illuminated · Day ${moonAge.toFixed(1)} of lunar cycle`;
+
+        // Approximate Solunar Major (transit & underfoot, 2 hr) and Minor (moonrise/set, 1 hr)
+        // Solar noon at LAKE_LON (-96.52°) in local time
+        let solarNoonMin = 12 * 60 + 26;
+        if (sunriseIso && sunsetIso) {
+            const sr = new Date(sunriseIso);
+            const ss = new Date(sunsetIso);
+            const mid = new Date((sr.getTime() + ss.getTime()) / 2);
+            solarNoonMin = mid.getHours() * 60 + mid.getMinutes();
+        }
+        const transitOffsetMin = phaseFrac * 24 * 60;
+        const major1Center = (solarNoonMin + transitOffsetMin) % 1440;
+        const major2Center = (major1Center + 745) % 1440; // +12h 25m
+        const minor1Center = (major1Center + 372) % 1440; // +6h 12m
+        const minor2Center = (major1Center + 1117) % 1440; // +18h 37m
+
+        const fmtMin = m => {
+            const norm = ((Math.round(m) % 1440) + 1440) % 1440;
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(norm / 60), norm % 60);
+            return formatHourMin(d);
+        };
+
+        const windows = [
+            { type: 'Major', cls: 'solunar-major', start: major1Center - 60, end: major1Center + 60, sort: major1Center },
+            { type: 'Major', cls: 'solunar-major', start: major2Center - 60, end: major2Center + 60, sort: major2Center },
+            { type: 'Minor', cls: 'solunar-minor', start: minor1Center - 30, end: minor1Center + 30, sort: minor1Center },
+            { type: 'Minor', cls: 'solunar-minor', start: minor2Center - 30, end: minor2Center + 30, sort: minor2Center },
+        ].sort((a, b) => a.sort - b.sort);
+
+        document.getElementById('solunar-windows').innerHTML = windows
+            .map(w => `<span class="solunar-chip ${w.cls}"><strong>${w.type}:</strong> ${fmtMin(w.start)} – ${fmtMin(w.end)}</span>`)
+            .join('');
+    }
+
+    // 1. Water Temperature from Adafruit IO Dock Probe
     async function fetchData() {
         try {
-            const response = await fetch(`${publicUrl}?limit=48`);
+            const response = await fetch(`${ADAFRUIT_TEMP_URL}?limit=48`);
             if (!response.ok) throw new Error('Data fetch failed');
 
             const rawRecent = await response.json();
-            // Drop bad readings and apply the correction
             const recentData = rawRecent
                 .map(d => ({ ...d, temp: correctTemp(d) }))
                 .filter(d => Number.isFinite(d.temp));
@@ -176,23 +716,23 @@
 
             const latest = recentData[0];
             const currentTempNum = latest.temp;
-            const currentTemp = currentTempNum.toFixed(1);
-            document.getElementById('temp-display').innerText = `${currentTemp}°F`;
-            document.getElementById('last-update').innerText = `Last Update: ${new Date(latest.created_at).toLocaleString()}`;
+            document.getElementById('temp-display').innerText = `${currentTempNum.toFixed(1)}°F`;
+            document.getElementById('last-update').innerText = `Last Probe Update: ${new Date(latest.created_at).toLocaleString()}`;
 
-            // Calculation for 5-Day Average
+            const ctxEl = document.getElementById('seasonal-context');
+            ctxEl.innerText = getSeasonalFishContext(currentTempNum);
+            ctxEl.style.display = 'inline-block';
+
+            // 5-Day Average
             const now = new Date();
             const startDate = new Date(now);
             startDate.setDate(startDate.getDate() - 5);
-            startDate.setHours(0,0,0,0);
+            startDate.setHours(0, 0, 0, 0);
             const endDate = new Date(now);
-            endDate.setHours(23,59,59,999);
+            endDate.setHours(23, 59, 59, 999);
 
-            // Fetching data for the last 5 days
-            const rangeRes = await fetch(`${publicUrl}?start_time=${startDate.toISOString()}&end_time=${endDate.toISOString()}`);
-            const fiveDayTemps = (await rangeRes.json())
-                .map(correctTemp)
-                .filter(Number.isFinite);
+            const rangeRes = await fetch(`${ADAFRUIT_TEMP_URL}?start_time=${startDate.toISOString()}&end_time=${endDate.toISOString()}`);
+            const fiveDayTemps = (await rangeRes.json()).map(correctTemp).filter(Number.isFinite);
 
             if (fiveDayTemps.length > 0) {
                 const avgNum = fiveDayTemps.reduce((acc, v) => acc + v, 0) / fiveDayTemps.length;
@@ -201,14 +741,13 @@
                 const diff = diffNum.toFixed(1);
                 const trendEl = document.getElementById('trend-val');
                 trendEl.innerText = diffNum > 0 ? `+${diff}°` : `${diff}°`;
-                trendEl.style.color = diffNum < 0 ? "#f85149" : "#3fb950";
+                trendEl.style.color = diffNum < 0 ? '#f85149' : '#3fb950';
             }
 
-            // Display hourly data for the past 12 hours
+            // Past 12 hours chart
             const twelveHoursAgo = new Date(now.getTime() - (12 * 60 * 60 * 1000));
             const hourlyData = recentData.filter(d => new Date(d.created_at) >= twelveHoursAgo);
-             
-            const labels = hourlyData.slice().reverse().map(d => new Date(d.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}));
+            const labels = hourlyData.slice().reverse().map(d => new Date(d.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
             const values = hourlyData.slice().reverse().map(d => d.temp);
 
             if (tempChart) {
@@ -218,9 +757,9 @@
             } else {
                 renderChart(labels, values);
             }
-        } catch (e) { 
-            console.error("Fetch failed:", e);
-            document.getElementById('temp-display').innerText = "Offline";
+        } catch (e) {
+            console.error('Water temp fetch failed:', e);
+            document.getElementById('temp-display').innerText = 'Offline';
         }
     }
 
@@ -229,7 +768,7 @@
         tempChart = new Chart(ctx, {
             type: 'line',
             data: {
-                labels: labels,
+                labels,
                 datasets: [{
                     data: values, borderColor: '#58a6ff', backgroundColor: 'rgba(88, 166, 255, 0.1)',
                     fill: true, tension: 0.4, pointRadius: 0
@@ -240,157 +779,390 @@
                 plugins: { legend: { display: false } },
                 scales: {
                     y: { grid: { color: '#30363d' }, ticks: { color: '#8b949e' } },
-                    x: { grid: { display: false }, ticks: { color: '#8b949e', maxTicksLimit: 4 } }
+                    x: { grid: { display: false }, ticks: { color: '#8b949e', maxTicksLimit: 5 } }
                 }
             }
         });
     }
 
-    async function fetchWeather() {
+    // 2. Water Level (Cloudflare Worker TWDB CSV -> USGS 08061550 Fallback)
+    async function fetchWaterLevel() {
         try {
-            const res = await fetch('https://api.weather.gov/gridpoints/FWD/97,95/forecast/hourly');
+            const res = await fetch(WATER_LEVEL_PROXY_URL);
+            if (res.ok) {
+                const data = await res.json();
+                const latest = data.latest;
+                if (latest && Number.isFinite(latest.water_level)) {
+                    document.getElementById('water-level').innerText = `${latest.water_level.toFixed(2)} ft`;
+                    const offset = latest.pool_offset;
+                    const offsetEl = document.getElementById('pool-offset');
+                    offsetEl.innerText = `${offset > 0 ? '+' : ''}${offset.toFixed(2)} ft`;
+                    offsetEl.style.color = offset < -2 ? '#e3b341' : (offset > 1 ? '#f85149' : '#58a6ff');
+                    document.getElementById('percent-full').innerText = `${latest.percent_full.toFixed(1)}%`;
+
+                    if (Number.isFinite(data.change_7d)) {
+                        const c7 = document.getElementById('level-change-7d');
+                        c7.innerText = `${data.change_7d > 0 ? '+' : ''}${data.change_7d.toFixed(2)} ft`;
+                        c7.style.color = data.change_7d > 0 ? '#3fb950' : (data.change_7d < 0 ? '#e3b341' : '#8b949e');
+                    }
+
+                    updateBoatRamps(latest.water_level);
+                    return;
+                }
+            }
+        } catch (e) {
+            console.warn('Worker /water-level failed, falling back to USGS:', e);
+        }
+
+        // Fallback: USGS real-time gauge 08061550
+        try {
+            const usgsRes = await fetch(USGS_POOL_URL);
+            if (!usgsRes.ok) throw new Error('USGS pool fetch failed');
+            const usgsData = await usgsRes.json();
+            const point = usgsData?.value?.timeSeries?.[0]?.values?.[0]?.value?.[0];
+            if (point?.value) {
+                const wl = parseFloat(point.value);
+                const offset = wl - FULL_POOL_FT;
+                document.getElementById('water-level').innerText = `${wl.toFixed(2)} ft`;
+                document.getElementById('pool-offset').innerText = `${offset > 0 ? '+' : ''}${offset.toFixed(2)} ft`;
+                const estAcFt = Math.max(0, 439559 - ((FULL_POOL_FT - wl) * 20100));
+                document.getElementById('percent-full').innerText = `${((estAcFt / 439559) * 100).toFixed(1)}%`;
+                document.getElementById('level-change-7d').innerText = '--';
+                updateBoatRamps(wl);
+                return;
+            }
+            throw new Error('No USGS pool value');
+        } catch (e) {
+            console.error('Water level fetch failed:', e);
+            document.getElementById('water-level').innerText = 'N/A';
+            document.getElementById('pool-offset').innerText = 'N/A';
+            document.getElementById('percent-full').innerText = 'N/A';
+            document.getElementById('level-change-7d').innerText = 'N/A';
+        }
+    }
+
+    // 3. Full Tempest Live Telemetry (via Cloudflare Worker)
+    async function fetchTempestData() {
+        try {
+            const res = await fetch(TEMPEST_PROXY_URL);
+            if (!res.ok) throw new Error('Tempest proxy returned ' + res.status);
+            const data = await res.json();
+            if (!data.obs || !data.obs.length) throw new Error('Empty Tempest payload');
+
+            const obs = data.obs[0];
+            latestTempest = obs;
+
+            // Air temp, Feels Like, Dew Point (°C -> °F)
+            if (Number.isFinite(obs.air_temperature)) {
+                document.getElementById('air-temp').innerText = `${((obs.air_temperature * 9 / 5) + 32).toFixed(1)} °F`;
+            }
+            if (Number.isFinite(obs.feels_like)) {
+                document.getElementById('feels-like').innerText = `${((obs.feels_like * 9 / 5) + 32).toFixed(1)} °F`;
+            }
+            if (Number.isFinite(obs.dew_point)) {
+                document.getElementById('dew-point-sub').innerText = `Dew Point ${((obs.dew_point * 9 / 5) + 32).toFixed(0)} °F`;
+            }
+
+            // Humidity
+            if (Number.isFinite(obs.relative_humidity)) {
+                document.getElementById('humidity').innerText = `${Math.round(obs.relative_humidity)} %`;
+            }
+
+            // Rain (mm -> inches)
+            const todayRain = (obs.precip_accum_local_day || 0) / 25.4;
+            const yestRain = (obs.precip_accum_local_yesterday_final || 0) / 25.4;
+            document.getElementById('rain-today').innerText = `${todayRain.toFixed(2)} in`;
+            document.getElementById('rain-yesterday-sub').innerText = `Yesterday: ${yestRain.toFixed(2)} in`;
+
+            // Wind (m/s -> mph)
+            if (Number.isFinite(obs.wind_avg)) {
+                const avgMph = obs.wind_avg * 2.23694;
+                const gustMph = Number.isFinite(obs.wind_gust) ? obs.wind_gust * 2.23694 : avgMph;
+                const dirDeg = obs.wind_direction;
+                const dirStr = avgMph < 0.5 ? 'Calm' : degToCompass(dirDeg);
+                const arrowRot = Number.isFinite(dirDeg) ? (dirDeg + 180) % 360 : 0;
+                const arrowHtml = avgMph >= 0.5 ? `<span class="compass-arrow" style="transform: rotate(${arrowRot}deg);">↑</span>` : '';
+                document.getElementById('wind-live').innerHTML = `${avgMph.toFixed(0)} mph ${arrowHtml}`;
+                document.getElementById('wind-gust-sub').innerText = `Gusts ${gustMph.toFixed(0)} mph · ${dirStr}`;
+            }
+
+            // UV Index
+            if (Number.isFinite(obs.uv)) {
+                const uvCat = getUvCategory(obs.uv);
+                const uvEl = document.getElementById('uv-now');
+                uvEl.innerText = `${obs.uv.toFixed(1)} (${uvCat.label})`;
+                uvEl.style.color = uvCat.color;
+            }
+
+            // Barometric Pressure (Sea-level mb/hPa -> inHg)
+            const mb = Number.isFinite(obs.sea_level_pressure) ? obs.sea_level_pressure : obs.barometric_pressure;
+            if (Number.isFinite(mb)) {
+                const inHg = mb * 0.02953;
+                document.getElementById('pressure-val').innerText = `${inHg.toFixed(2)} inHg`;
+                const trendRaw = (obs.pressure_trend || 'steady').toLowerCase();
+                let trendText = '→ Steady (consistent bite)';
+                let trendColor = '#8b949e';
+                if (trendRaw.includes('fall')) {
+                    trendText = '↓ Falling (pre-front bite often active!)';
+                    trendColor = '#3fb950';
+                } else if (trendRaw.includes('ris')) {
+                    trendText = '↑ Rising (post-front / stabilizing)';
+                    trendColor = '#58a6ff';
+                }
+                const ptEl = document.getElementById('pressure-trend');
+                ptEl.innerText = trendText;
+                ptEl.style.color = trendColor;
+            }
+
+            // Lightning Watch
+            const c1h = obs.lightning_strike_count_last_1hr || 0;
+            const c3h = obs.lightning_strike_count_last_3hr || 0;
+            const lightEl = document.getElementById('lightning-now');
+            const lightSub = document.getElementById('lightning-sub');
+            if (c1h > 0) {
+                const distMi = Number.isFinite(obs.lightning_strike_last_dist)
+                    ? `${(obs.lightning_strike_last_dist * 0.621371).toFixed(1)} mi`
+                    : 'Nearby';
+                lightEl.innerText = `⚡ ${c1h} (1h)`;
+                lightEl.style.color = '#f85149';
+                lightSub.innerText = `Last: ${distMi} · ${c3h} in 3h`;
+            } else if (c3h > 0) {
+                lightEl.innerText = `⚠️ ${c3h} (3h)`;
+                lightEl.style.color = '#e3b341';
+                lightSub.innerText = '0 strikes in last hour';
+            } else {
+                lightEl.innerText = 'Clear';
+                lightEl.style.color = '#3fb950';
+                lightSub.innerText = '0 strikes in last 3 hrs';
+            }
+
+            updateBoatingVerdict();
+            renderAlerts();
+        } catch (e) {
+            console.error('Tempest fetch failed:', e);
+            document.getElementById('air-temp').innerText = 'N/A';
+            document.getElementById('humidity').innerText = 'N/A';
+            document.getElementById('rain-today').innerText = 'N/A';
+        }
+    }
+
+    // 4. Open-Meteo Hourly Forecast, Wind Gusts, Cloud Cover, UV Max, 7-Day Rain, Sun Times
+    async function fetchForecastAndAstro() {
+        try {
+            const res = await fetch(OPEN_METEO_URL);
+            if (!res.ok) throw new Error('Open-Meteo returned ' + res.status);
+            const om = await res.json();
+
+            // Find current hour index (closest <= now)
+            const nowMs = Date.now();
+            const times = om.hourly.time;
+            let currentIdx = times.findIndex(t => new Date(t).getTime() >= nowMs - 30 * 60000);
+            if (currentIdx < 0) currentIdx = Math.max(0, times.length - 12);
+
+            latestOpenMeteo = { ...om, currentIdx };
+
+            // Today's daily index (past_days=7 -> index 7 is today)
+            const todayStr = times[currentIdx].slice(0, 10);
+            const todayIdx = Math.max(0, om.daily.time.indexOf(todayStr));
+
+            // 7-day rainfall sum (prior 7 days including today)
+            const rainSlice = om.daily.precipitation_sum.slice(Math.max(0, todayIdx - 6), todayIdx + 1);
+            const rain7d = rainSlice.reduce((sum, v) => sum + (Number.isFinite(v) ? v : 0), 0);
+            document.getElementById('rain-7day').innerText = `${rain7d.toFixed(2)} in`;
+
+            // Today's Max UV
+            const uvMax = om.daily.uv_index_max[todayIdx];
+            if (Number.isFinite(uvMax)) {
+                const cat = getUvCategory(uvMax);
+                document.getElementById('uv-max-sub').innerText = `Today Max: ${uvMax.toFixed(1)} (${cat.label})`;
+            }
+
+            // Current cloud cover
+            const cc = om.hourly.cloud_cover[currentIdx];
+            if (Number.isFinite(cc)) {
+                document.getElementById('cloud-cover-sub').innerText = `Cloud Cover: ${Math.round(cc)}%`;
+            }
+
+            // Fallback pressure & 3-hr trend if Tempest didn't provide it
+            if (!latestTempest || !Number.isFinite(latestTempest.sea_level_pressure)) {
+                const pNow = om.hourly.pressure_msl[currentIdx];
+                const p3h = om.hourly.pressure_msl[Math.max(0, currentIdx - 3)];
+                if (Number.isFinite(pNow)) {
+                    document.getElementById('pressure-val').innerText = `${(pNow * 0.02953).toFixed(2)} inHg`;
+                    const diffMb = pNow - p3h;
+                    document.getElementById('pressure-trend').innerText = diffMb < -0.5 ? '↓ Falling' : (diffMb > 0.5 ? '↑ Rising' : '→ Steady');
+                }
+            }
+
+            // Sunrise, Sunset, Moon & Solunar
+            computeAstronomyAndSolunar(om.daily.sunrise[todayIdx], om.daily.sunset[todayIdx]);
+
+            // Find Best Glass Window in next 12 hours
+            const next12 = [];
+            for (let i = currentIdx; i < Math.min(times.length, currentIdx + 12); i++) {
+                next12.push({
+                    time: new Date(times[i]),
+                    temp: om.hourly.temperature_2m[i],
+                    wind: om.hourly.wind_speed_10m[i],
+                    gust: om.hourly.wind_gusts_10m[i],
+                    dir: degToCompass(om.hourly.wind_direction_10m[i]),
+                    cloud: om.hourly.cloud_cover[i],
+                    uv: om.hourly.uv_index[i],
+                    rainPct: om.hourly.precipitation_probability[i] || 0,
+                });
+            }
+
+            if (next12.length >= 2) {
+                let bestStart = 0;
+                let bestScore = Infinity;
+                for (let i = 0; i < next12.length - 1; i++) {
+                    const score = (next12[i].wind + next12[i + 1].wind) / 2 + (next12[i].gust + next12[i + 1].gust) * 0.15;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestStart = i;
+                    }
+                }
+                const w1 = next12[bestStart];
+                const w2 = next12[Math.min(next12.length - 1, bestStart + 2)];
+                const avgW = Math.round((w1.wind + next12[bestStart + 1].wind) / 2);
+                document.getElementById('best-glass').innerHTML =
+                    `<strong>Calmest Window (12h):</strong><br>${w1.time.toLocaleTimeString([], { hour: 'numeric' })} – ${w2.time.toLocaleTimeString([], { hour: 'numeric' })} (~${avgW} mph)`;
+            }
+
+            // Render 12-Hour Marine Forecast Table
+            let html = '<table class="hourly-table"><tr><th>Time</th><th>Temp</th><th>Wind</th><th>Gusts</th><th>Dir</th><th>Clouds</th><th>UV</th><th>Rain %</th></tr>';
+            next12.forEach(h => {
+                const gustCls = h.gust >= 20 ? 'gust-rough' : (h.gust >= 14 ? 'gust-high' : 'wind-col');
+                html += `<tr>
+                    <td>${h.time.toLocaleTimeString([], { hour: 'numeric' })}</td>
+                    <td class="hourly-temp">${Math.round(h.temp)}°</td>
+                    <td class="wind-col">${Math.round(h.wind)} mph</td>
+                    <td class="${gustCls}">${Math.round(h.gust)} mph</td>
+                    <td class="wind-col">${h.dir}</td>
+                    <td>${Math.round(h.cloud)}%</td>
+                    <td>${h.uv.toFixed(1)}</td>
+                    <td>${Math.round(h.rainPct)}%</td>
+                </tr>`;
+            });
+            html += '</table>';
+            document.getElementById('weather-forecast').innerHTML = html;
+
+            updateBoatingVerdict();
+        } catch (e) {
+            console.warn('Open-Meteo fetch failed, falling back to NWS hourly:', e);
+            fetchNwsFallbackHourly();
+            computeAstronomyAndSolunar(null, null);
+        }
+    }
+
+    async function fetchNwsFallbackHourly() {
+        try {
+            const res = await fetch(NWS_HOURLY_URL);
             const data = await res.json();
             const periods = data.properties.periods.slice(0, 12);
             let html = '<table class="hourly-table"><tr><th>Time</th><th>Temp</th><th>Wind Speed</th><th>Direction</th><th>Rain %</th></tr>';
             periods.forEach(p => {
-                const windSpeed = p.windSpeed || '--';
-                const windDir = p.windDirection || '--';
-                html += `<tr><td>${new Date(p.startTime).toLocaleTimeString([], {hour: 'numeric'})}</td><td class="hourly-temp">${p.temperature}°</td><td class="wind-col">${windSpeed}</td><td class="wind-col">${windDir}</td><td>${p.probabilityOfPrecipitation.value || 0}%</td></tr>`;
+                html += `<tr><td>${new Date(p.startTime).toLocaleTimeString([], { hour: 'numeric' })}</td><td class="hourly-temp">${p.temperature}°</td><td class="wind-col">${p.windSpeed || '--'}</td><td class="wind-col">${p.windDirection || '--'}</td><td>${p.probabilityOfPrecipitation?.value || 0}%</td></tr>`;
             });
             html += '</table>';
             document.getElementById('weather-forecast').innerHTML = html;
-        } catch (e) { document.getElementById('weather-forecast').innerText = 'Weather currently unavailable'; }
-    }
-
-    async function fetchWaterLevel() {
-        const fullConservationLevel = 435.50; // Conservation pool elevation in ft
-
-        try {
-            const targetUrl = 'https://waterdatafortexas.org/reservoirs/individual/ray-hubbard';
-            const proxies = [
-                'https://api.allorigins.win/raw?url=',
-                'https://api.codetabs.com/v1/proxy?quest=',
-                'https://corsproxy.io/?'
-            ];
-            let html = null;
-
-            for (const proxy of proxies) {
-                try {
-                    const fetchUrl = proxy.endsWith('?') ? `${proxy}${encodeURIComponent(targetUrl)}` : `${proxy}${encodeURIComponent(targetUrl)}`;
-                    const response = await fetch(fetchUrl);
-                    if (!response.ok) continue;
-                    html = await response.text();
-                    if (html && html.includes('Lake Ray Hubbard')) break;
-                } catch (e) {
-                    console.warn('Reservoir proxy fetch failed for', proxy, e);
-                }
-            }
-
-            if (html) {
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-
-                // 1. Extract Water Level & Height Above/Below Conservation Pool from the "Most recent" row
-                const recentRow = Array.from(doc.querySelectorAll('tr')).find(row => row.textContent.includes('Most recent'));
-                if (recentRow) {
-                    const cells = recentRow.querySelectorAll('td');
-                    // Corrected indices based on TWDB HTML structure
-                    if (cells.length >= 5) {
-                        const waterLevel = cells[2].textContent.trim();
-                        const offset = cells[4].textContent.trim();
-                        document.getElementById('water-level').innerText = `${waterLevel} ft`;
-                        document.getElementById('pool-offset').innerText = `${offset} ft`;
-                    }
-                }
-
-                // 2. Extract Exact Percent Full from the "Today" historical table row
-                const todayRow = Array.from(doc.querySelectorAll('tr')).find(row => row.textContent.includes('Today'));
-                if (todayRow) {
-                    const cells = todayRow.querySelectorAll('td');
-                    // Corrected index based on TWDB HTML structure
-                    if (cells.length >= 3) {
-                        const percent = cells[2].textContent.trim();
-                        document.getElementById('percent-full').innerText = `${percent}%`;
-                        return; // Exit here if successful
-                    }
-                }
-            }
-
-            // Fallback: If scraping TWDB proxies fails, fetch USGS real-time gauge
-            console.warn('Scraping failed; switching to USGS gauge fallback');
-            const usgsRes = await fetch('https://waterservices.usgs.gov/nwis/iv/?format=json&sites=08061550&parameterCd=62614');
-            if (usgsRes.ok) {
-                const usgsData = await usgsRes.json();
-                const point = usgsData?.value?.timeSeries?.[0]?.values?.[0]?.value?.[0];
-                if (point?.value) {
-                    const waterLevel = parseFloat(point.value).toFixed(2);
-                    document.getElementById('water-level').innerText = `${waterLevel} ft`;
-                    
-                    const offsetVal = (waterLevel - fullConservationLevel).toFixed(2);
-                    document.getElementById('pool-offset').innerText = `${offsetVal > 0 ? '+' : ''}${offsetVal} ft`;
-                    
-                    // Approximate conversion using elevation-capacity curve for Ray Hubbard
-                    // (435.50 ft = 439,559 ac-ft; 433.20 ft ≈ 393,000 ac-ft ≈ 89.4%)
-                    const estAcFt = Math.max(0, 439559 - ((fullConservationLevel - waterLevel) * 20100));
-                    const estPct = ((estAcFt / 439559) * 100).toFixed(1);
-                    document.getElementById('percent-full').innerText = `${estPct}%`;
-                    return;
-                }
-            }
-            throw new Error('All water level endpoints unavailable');
-
         } catch (e) {
-            console.error("Water level fetch failed:", e);
-            document.getElementById('water-level').innerText = "N/A";
-            document.getElementById('pool-offset').innerText = "N/A";
-            document.getElementById('percent-full').innerText = "N/A";
+            document.getElementById('weather-forecast').innerText = 'Forecast currently unavailable';
         }
     }
 
-    async function fetchRainData() {
+    // 5. Active NWS Alerts (Lake Wind Advisories, Storms, Floods)
+    async function fetchNwsAlerts() {
         try {
-            // Tempest data comes through the Cloudflare Worker, which keeps the API token private
-            const res = await fetch(TEMPEST_PROXY_URL);
-            if (!res.ok) throw new Error('Tempest proxy returned ' + res.status);
+            const res = await fetch(NWS_ALERTS_URL);
+            if (!res.ok) return;
             const data = await res.json();
-             
-            if (data.obs && data.obs.length > 0) {
-                const obs = data.obs[0];
-                 
-                // Air temperature: convert Celsius to Fahrenheit
-                const airTempC = obs.air_temperature || 0;
-                const airTempF = (airTempC * 9/5) + 32;
-                document.getElementById('air-temp').innerText = `${airTempF.toFixed(1)} °F`;
-                 
-                // Humidity
-                const humidity = obs.relative_humidity || 0;
-                document.getElementById('humidity').innerText = `${humidity} %`;
-                 
-                // Rain data: Convert mm to inches (1 inch = 25.4 mm)
-                const todayRain = (obs.precip_accum_local_day || 0) / 25.4;
-                const yesterdayRain = (obs.precip_accum_local_yesterday_final || 0) / 25.4;
-                document.getElementById('rain-today').innerText = `${todayRain.toFixed(2)} in`;
-                document.getElementById('rain-yesterday').innerText = `${yesterdayRain.toFixed(2)} in`;
-            }
-        } catch (e) { 
-            console.error("Tempest data fetch failed:", e);
-            document.getElementById('air-temp').innerText = "N/A";
-            document.getElementById('humidity').innerText = "N/A";
-            document.getElementById('rain-today').innerText = "N/A";
-            document.getElementById('rain-yesterday').innerText = "N/A";
+            latestNwsAlerts = Array.isArray(data.features) ? data.features : [];
+            renderAlerts();
+        } catch (e) {
+            console.warn('NWS alerts fetch failed:', e);
         }
     }
 
-    // Run immediately on page load
-    fetchData();
-    fetchWeather();
-    fetchWaterLevel();
-    fetchRainData();
+    // 6. Live USGS Dam Outflow & Tributary Inflows (edge-cached Worker -> direct USGS fallback)
+    async function fetchUsgsFlows() {
+        try {
+            let res = await fetch(`${TEMPEST_PROXY_URL}/usgs-flows`);
+            if (!res.ok) res = await fetch(USGS_FLOW_URL);
+            if (!res.ok) throw new Error('USGS flow fetch failed');
+            const data = await res.json();
+            const series = data?.value?.timeSeries || [];
 
-    // Set intervals for automatic refreshes
-    setInterval(fetchData, 600000); // 10 minutes
-    setInterval(fetchWaterLevel, 1800000); // 30 minutes
-    setInterval(fetchRainData, 1800000); // 30 minutes
+            const lookup = {};
+            const nowMs = Date.now();
+            series.forEach(ts => {
+                const site = ts.sourceInfo?.siteCode?.[0]?.value;
+                const param = ts.variable?.variableCode?.[0]?.value;
+                const pt = ts.values?.[0]?.value?.[0];
+                if (!site || !param || !pt || pt.value === '-999999') return;
+                const val = parseFloat(pt.value);
+                const ageHrs = (nowMs - new Date(pt.dateTime).getTime()) / 3600000;
+                if (Number.isFinite(val) && ageHrs <= 48) {
+                    lookup[`${site}:${param}`] = { val, dateTime: pt.dateTime };
+                }
+            });
+
+            // Dam Outflow (08061551)
+            const outflowCfs = lookup['08061551:00060'];
+            const outflowFt = lookup['08061551:00065'];
+            if (outflowCfs) {
+                const cfs = outflowCfs.val;
+                const el = document.getElementById('dam-outflow');
+                el.innerText = `${cfs >= 100 ? Math.round(cfs).toLocaleString() : cfs.toFixed(1)} cfs`;
+                let flowNote = 'Minimal release · Low current';
+                if (cfs >= 1000) { flowNote = 'Heavy release · Strong current!'; el.style.color = '#f85149'; }
+                else if (cfs >= 200) { flowNote = 'Active release · Current moving fish'; el.style.color = '#3fb950'; }
+                else { el.style.color = '#58a6ff'; }
+                const gageTxt = outflowFt ? ` (${outflowFt.val.toFixed(2)} ft)` : '';
+                document.getElementById('dam-outflow-sub').innerText = `${flowNote}${gageTxt}`;
+            } else {
+                document.getElementById('dam-outflow').innerText = 'N/A';
+            }
+
+            // Tributary Inflow: Rowlett Creek (08061540) + Lavon/East Fork Gage (08061000)
+            const rowlettCfs = lookup['08061540:00060'];
+            const lavonFt = lookup['08061000:00065'];
+            if (rowlettCfs) {
+                const cfs = rowlettCfs.val;
+                const el = document.getElementById('inflow-val');
+                el.innerText = `${cfs >= 100 ? Math.round(cfs).toLocaleString() : cfs.toFixed(1)} cfs`;
+                el.style.color = cfs >= 500 ? '#e3b341' : '#58a6ff';
+                const stainNote = cfs >= 500 ? 'High runoff (expect stained water)' : 'Normal inflow';
+                const lavonTxt = lavonFt ? ` · Lavon Gage ${lavonFt.val.toFixed(1)} ft` : '';
+                document.getElementById('inflow-sub').innerText = `Rowlett Ck: ${stainNote}${lavonTxt}`;
+            } else if (lavonFt) {
+                document.getElementById('inflow-val').innerText = `${lavonFt.val.toFixed(2)} ft`;
+                document.getElementById('inflow-sub').innerText = 'East Fork Trinity nr Lavon (USGS 08061000)';
+            } else {
+                document.getElementById('inflow-val').innerText = 'N/A';
+            }
+        } catch (e) {
+            console.warn('USGS flows fetch failed:', e);
+            document.getElementById('dam-outflow').innerText = 'N/A';
+            document.getElementById('inflow-val').innerText = 'N/A';
+        }
+    }
+
+    // Initial load
+    fetchData();
+    fetchWaterLevel();
+    fetchTempestData();
+    fetchForecastAndAstro();
+    fetchNwsAlerts();
+    fetchUsgsFlows();
+
+    // Auto-refresh intervals
+    setInterval(fetchData, 600000);            // 10 min: dock water temp
+    setInterval(fetchTempestData, 300000);     // 5 min: live wind, lightning, pressure, UV, air temp
+    setInterval(fetchNwsAlerts, 300000);       // 5 min: NWS Lake Wind / storm alerts
+    setInterval(fetchWaterLevel, 1800000);     // 30 min: pool elevation & ramps
+    setInterval(fetchUsgsFlows, 900000);       // 15 min: USGS inflow & dam outflow
+    setInterval(fetchForecastAndAstro, 1800000); // 30 min: hourly forecast & 7-day rain
 </script>
 </body>
 </html>
