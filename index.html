@@ -286,7 +286,7 @@
                     <div id="best-glass" class="glass-window">Best Glass Window: --</div>
                 </div>
 
-                <div class="grid-4">
+                <div class="grid-3">
                     <div class="metric-box">
                         <div class="label">LIVE WIND</div>
                         <div id="wind-live" class="temp-sub">-- mph</div>
@@ -301,6 +301,14 @@
                         <div class="label">UV INDEX</div>
                         <div id="uv-now" class="temp-sub">--</div>
                         <div id="uv-max-sub" class="sub-note">Today Max: --</div>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-top: 0.75rem;">
+                    <div class="metric-box">
+                        <div class="label">WETSUIT GUIDE (BY WATER TEMP)</div>
+                        <div id="wetsuit-rec" class="val-sm">--</div>
+                        <div id="wetsuit-sub" class="sub-note">Waiting for live water temp...</div>
                     </div>
                     <div class="metric-box">
                         <div class="label">LIGHTNING WATCH</div>
@@ -444,6 +452,7 @@
     let latestTempest = null;
     let latestOpenMeteo = null;
     let latestNwsAlerts = [];
+    let latestWaterTempF = null;
 
     // PROBE CORRECTION (historical only)
     // The dock probe read ~10.35°F high from Wed Nov 4, 2026 ~3:20 PM CST
@@ -485,6 +494,38 @@
         if (tempF < 73) return 'Prime Fishing Window · Bass & crappie active shallow; white bass & hybrids feeding hard';
         if (tempF < 83) return 'Active Summer Water · Great swimming & water sports; fish early/late on main-lake humps & points';
         return 'Hot Summer Water · Prime tubing/swimming; fish dawn/dusk or target deeper cooler structure';
+    }
+
+    function updateWetsuitGuide() {
+        if (!Number.isFinite(latestWaterTempF)) return;
+        const t = latestWaterTempF;
+        let rec;
+        if (t >= 72) {
+            rec = { suit: 'No Wetsuit Needed', color: '#3fb950', note: 'Boardshorts / swimsuit · Optional 1–2 mm top or rashguard' };
+        } else if (t >= 65) {
+            rec = { suit: '2 mm Spring Suit', color: '#3fb950', note: '2 mm shorty wetsuit, springsuit, or neoprene top' };
+        } else if (t >= 60) {
+            rec = { suit: '3/2 mm Full Suit', color: '#58a6ff', note: 'Full-length 3/2 mm wetsuit recommended' };
+        } else if (t >= 53) {
+            rec = { suit: '4/3 mm Full Suit', color: '#e3b341', note: '4/3 mm full wetsuit · Consider booties or gloves' };
+        } else if (t >= 45) {
+            rec = { suit: '5/4 mm Full Suit', color: '#f0883e', note: '5/4 mm hooded suit + boots & gloves · Cold-water caution' };
+        } else {
+            rec = { suit: 'Drysuit or 6/5 mm', color: '#f85149', note: 'Drysuit or 6/5 mm + hood, boots & gloves · Cold-shock risk' };
+        }
+
+        let airNote = '';
+        if (latestTempest && Number.isFinite(latestTempest.feels_like)) {
+            const feelsF = (latestTempest.feels_like * 9 / 5) + 32;
+            if (feelsF < 55 && t >= 60) {
+                airNote = ` · Cool air (${feelsF.toFixed(0)}°F): lean thicker`;
+            }
+        }
+
+        const el = document.getElementById('wetsuit-rec');
+        el.innerText = rec.suit;
+        el.style.color = rec.color;
+        document.getElementById('wetsuit-sub').innerText = `${t.toFixed(1)}°F water · ${rec.note}${airNote}`;
     }
 
     function getUvCategory(uv) {
@@ -716,12 +757,14 @@
 
             const latest = recentData[0];
             const currentTempNum = latest.temp;
+            latestWaterTempF = currentTempNum;
             document.getElementById('temp-display').innerText = `${currentTempNum.toFixed(1)}°F`;
             document.getElementById('last-update').innerText = `Last Probe Update: ${new Date(latest.created_at).toLocaleString()}`;
 
             const ctxEl = document.getElementById('seasonal-context');
             ctxEl.innerText = getSeasonalFishContext(currentTempNum);
             ctxEl.style.display = 'inline-block';
+            updateWetsuitGuide();
 
             // 5-Day Average
             const now = new Date();
@@ -937,6 +980,7 @@
             }
 
             updateBoatingVerdict();
+            updateWetsuitGuide();
             renderAlerts();
         } catch (e) {
             console.error('Tempest fetch failed:', e);
